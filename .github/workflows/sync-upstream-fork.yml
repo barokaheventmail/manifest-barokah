@@ -1,0 +1,42 @@
+# Fork: barokaheventmail/manifest-barokah
+# Path: .github/workflows/sync-upstream.yml
+# Instant: repository_dispatch dari repo utama tiap push main.
+# Cron 15 menit hanya cadangan kalau dispatch gagal/secret belum terpasang.
+name: Sync upstream
+
+on:
+  repository_dispatch:
+    types: [upstream-main-updated]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'barokaheventmail/manifest-barokah'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge upstream main if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/alejandrozahran-cyber/manifest-barokah.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream/main"
+            exit 0
+          fi
+          git merge --no-edit upstream/main
+          git push origin main
